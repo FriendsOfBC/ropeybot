@@ -33,16 +33,6 @@ const ENTRY_FLAG_POSITION = {
     Y: GRID_ORIGIN.Y + GRID_HEIGHT - 1,
 };
 const MINE_COUNTER_WIDTH = 4;
-const LOSERS_AREA = {
-    X: ENTRY_FLAG_POSITION.X + 2,
-    Y: ENTRY_FLAG_POSITION.Y - 1,
-    width: GRID_ORIGIN.X + GRID_WIDTH - (ENTRY_FLAG_POSITION.X + 2),
-};
-const WINNERS_AREA = {
-    X: 0,
-    Y: ENTRY_FLAG_POSITION.Y - 1,
-    width: GRID_ORIGIN.X - 1,
-};
 const IDLE_TITLE = "SWEEPYMINE";
 const IDLE_TITLE_PADDING = 1;
 const IDLE_TITLE_BORDER = 2;
@@ -139,12 +129,15 @@ ${helpText}
     private gameEnded = false;
     private disconnectTimers: ReturnType<typeof setTimeout>[] = [];
     private victoryBalloonPositions = new Set<string>();
+    private recentWinners = new Set<number>();
+    private activePlayerAfk = false;
 
     public constructor(private conn: API_Connector) {
         this.conn.on("RoomCreate", this.onChatRoomCreated);
         this.conn.on("RoomJoin", this.onChatRoomJoined);
         this.conn.on("CharacterEntered", this.onCharacterEntered);
         this.conn.on("CharacterLeft", this.onCharacterLeft);
+        this.conn.on("ExpressionChange", this.onExpressionChange);
 
         this.commandParser = new CommandParser(conn);
         this.commandParser.register("start", this.onStart);
@@ -178,6 +171,7 @@ ${helpText}
     private onCharacterEntered = (character: API_Character) => {
         if (character.MemberNumber === this.activePlayerMemberNumber) {
             this.clearDisconnectTimers();
+            this.activePlayerAfk = false;
             this.conn.SendMessage(
                 "Emote",
                 `( ${character.Name} has reconnected to the game.`,
@@ -198,44 +192,19 @@ ${helpText}
         leaveMessage: string | null,
         intentional: boolean,
     ) => {
+        this.recentWinners.delete(memberNumber);
         if (memberNumber !== this.activePlayerMemberNumber) {
             return;
         }
-        if (this.gameEnded) {
-            return;
-        }
 
-        if (intentional) {
+        if (intentional || this.gameEnded) {
             void this.resetGame(
-                `${character.Name} left the room, so the game has been reset.`,
+                `${character} left the room, so the game has been reset.`,
             );
             return;
         }
 
-        this.conn.SendMessage(
-            "Emote",
-            `(${character.Name} has disconnected. The game will reset if they do not rejoin within 2 minutes.`,
-        );
-        this.clearDisconnectTimers();
-        this.disconnectTimers = [
-            setTimeout(() => {
-                this.conn.SendMessage(
-                    "Emote",
-                    `(${character.Name} still has not reconnected. The game will reset in 1 minute.`,
-                );
-            }, 60_000),
-            setTimeout(() => {
-                this.conn.SendMessage(
-                    "Emote",
-                    `(${character.Name} still has not reconnected. The game will reset in 30 seconds.`,
-                );
-            }, 90_000),
-            setTimeout(() => {
-                void this.resetGame(
-                    `(${character.Name} did not reconnect, so the game has been reset.`,
-                );
-            }, 120_000),
-        ];
+        this.startDisconnectTimers(character, "disconnected");
     };
 
     private setupCharacter = async () => {
@@ -443,13 +412,8 @@ ${helpText}
         msg: BC_Server_ChatRoomMessage,
         args: string[],
     ) => {
-        if (!this.positionIsInArea(sender.MapPos, LOSERS_AREA)) {
-            this.conn.reply(msg, "Only losers can use !free.");
-            return;
-        }
         if (!sender.Appearance.InventoryGet("ItemArms")) {
             this.conn.reply(msg, "Your arms are already free.");
-            return;
         }
 
         sender.Appearance.RemoveItem("ItemArms");
@@ -463,7 +427,7 @@ ${helpText}
     ) => {
         const heldItem = sender.Appearance.InventoryGet("ItemHandheld");
         const craft = heldItem?.getData().Craft;
-        if (
+        /*if (
             heldItem?.Name !== "GiftBox" ||
             craft?.MemberNumber !== this.conn.Player.MemberNumber
         ) {
@@ -472,11 +436,12 @@ ${helpText}
                 "You must be holding a Sweepymine prize to open it.",
             );
             return;
-        }
+        }*/
 
-        const description = craft.Description;
-        const craftName = craft.Name;
+        const description = craft?.Description ?? "";
+        const craftName = craft?.Name ?? "";
         sender.Appearance.RemoveItem("ItemHandheld");
+        this.recentWinners.delete(sender.MemberNumber);
 
         const prizeIndex = Math.floor(Math.random() * (PRIZE_ITEMS.length + 1));
         if (prizeIndex < PRIZE_ITEMS.length) {
@@ -498,7 +463,7 @@ ${helpText}
 
         this.conn.SendMessage(
             "Emote",
-            `(🎁 ${sender} as ${sender} opens their prize, they hear an ominous 'click'…`,
+            `(🎁 As ${sender} opens their prize, they hear an ominous 'click'…`,
         );
         await wait(1000);
         this.conn.SendMessage(
@@ -658,6 +623,7 @@ ${helpText}
 
         this.gameEnded = true;
         this.clearDisconnectTimers();
+        this.recentWinners.add(character.MemberNumber);
         const gameTime = Date.now() - gameStartedAt;
         const startedAt = new Date(gameStartedAt).toISOString();
         this.drawVictoryBalloons();
@@ -683,6 +649,11 @@ ${helpText}
             this.conn.SendMessage(
                 "Emote",
                 `(🎉 Congratulations, ${character}! You swept the mines in ${this.formatGameTime(gameTime)}! That's #${positions.today} today and #${positions.allTime} all-time for ${difficulty}. We are delighted to award your prize. You may open it with !open`,
+            );
+            await wait(2000);
+            this.conn.SendMessage(
+                "Emote",
+                `(Next player: Use !start <easy|medium|hard> to begin a new game)`,
             );
         } catch (error) {
             console.error("Unable to save leaderboard.json", error);
@@ -790,7 +761,6 @@ ${helpText}
         return (
             typeof candidate.memberNumber === "number" &&
             typeof candidate.name === "string" &&
-            typeof candidate.nickName === "string" &&
             typeof candidate.difficulty === "string" &&
             this.isDifficulty(candidate.difficulty) &&
             typeof candidate.startedAt === "string" &&
@@ -809,7 +779,7 @@ ${helpText}
             .slice(0, 10)
             .map(
                 (entry, index) =>
-                    `${index + 1}. ${entry.nickName || entry.name} (#${entry.memberNumber}) - ${this.formatGameTime(entry.gameTime)}`,
+                    `${index + 1}. ${entry.nickName || entry.name} / ${entry.memberNumber} - ${this.formatGameTime(entry.gameTime)}`,
             )
             .join("\n");
     }
@@ -946,7 +916,12 @@ ${helpText}
 
                 const X = position.X + offsetX;
                 const Y = position.Y + offsetY;
-                if (X < 0 || Y < 0 || X >= 40 || Y >= 40) {
+                if (
+                    X < GRID_ORIGIN.X ||
+                    Y < GRID_ORIGIN.Y ||
+                    X >= GRID_ORIGIN.X + GRID_WIDTH ||
+                    Y >= GRID_ORIGIN.Y + GRID_HEIGHT
+                ) {
                     continue;
                 }
                 this.conn.chatRoom.map.setTile({ X, Y }, floorTile, "Floor");
@@ -1010,6 +985,12 @@ ${helpText}
             await wait(300);
             character.Appearance.RemoveItem("ItemFeet");
         }
+
+        await wait(2000);
+        this.conn.SendMessage(
+            "Emote",
+            `(Next player: Use !start <easy|medium|hard> to begin a new game)`,
+        );
     }
 
     private positionIsInArea(
@@ -1100,6 +1081,7 @@ ${helpText}
         this.activeDifficulty = undefined;
         this.gameStartedAt = undefined;
         this.gameEnded = false;
+        this.activePlayerAfk = false;
         this.clearDisconnectTimers();
     }
 
@@ -1108,6 +1090,72 @@ ${helpText}
             clearTimeout(timer);
         }
         this.disconnectTimers = [];
+    }
+
+    private onExpressionChange = (
+        character: API_Character,
+        group: string,
+        name: string | null,
+    ): void => {
+        if (
+            group !== "Emoticon" ||
+            character.MemberNumber !== this.activePlayerMemberNumber
+        ) {
+            return;
+        }
+
+        if (name === "Afk" && !this.activePlayerAfk) {
+            this.activePlayerAfk = true;
+            if (this.gameEnded) {
+                void this.resetGame(
+                    `${character} went AFK, so the game has been reset.`,
+                );
+                return;
+            }
+            this.startDisconnectTimers(character, "AFK");
+        } else if (name !== "Afk" && this.activePlayerAfk) {
+            this.activePlayerAfk = false;
+            this.clearDisconnectTimers();
+            this.conn.SendMessage(
+                "Emote",
+                `(${character} is no longer AFK and has returned to the game.`,
+            );
+        }
+    };
+
+    private startDisconnectTimers(
+        character: API_Character,
+        status: "disconnected" | "AFK",
+    ): void {
+        const lowerStatus = status === "AFK" ? "gone AFK" : "disconnected";
+        const stillStatus =
+            status === "AFK"
+                ? "is still AFK"
+                : "still has not reconnected";
+        this.conn.SendMessage(
+            "Emote",
+            `(${character} has ${lowerStatus}. The game will reset if they do not return within 2 minutes.`,
+        );
+        this.clearDisconnectTimers();
+        this.disconnectTimers = [
+            setTimeout(() => {
+                this.conn.SendMessage(
+                    "Emote",
+                    `(${character} ${stillStatus}. The game will reset in 1 minute.`,
+                );
+            }, 60_000),
+            setTimeout(() => {
+                this.conn.SendMessage(
+                    "Emote",
+                    `(${character} ${stillStatus}. The game will reset in 30 seconds.`,
+                );
+            }, 90_000),
+            setTimeout(() => {
+                void this.resetGame(
+                    `(${character} did not return, so the game has been reset.`,
+                );
+            }, 120_000),
+        ];
     }
 
     private async resetGame(message: string): Promise<void> {

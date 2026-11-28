@@ -66,6 +66,11 @@ export interface API_Message {
 
 interface ConnectorEvents {
     PoseChange: [character: API_Character];
+    ExpressionChange: [
+        character: API_Character,
+        group: AssetGroupName,
+        name: string | null,
+    ];
     Message: [message: API_Message];
     Beep: [beep: ServerAccountBeepResponse];
     RoomJoin: [];
@@ -502,6 +507,12 @@ export class API_Connector extends EventEmitter<ConnectorEvents> {
                 Expression: resp.Name as ExpressionName,
             },
         });
+        this.emit(
+            "ExpressionChange",
+            char,
+            resp.Group as AssetGroupName,
+            resp.Name ?? null,
+        );
         this.bot?.onCharacterEventPub(this, {
             name: "ItemChange",
             item,
