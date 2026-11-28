@@ -95,7 +95,7 @@ Aliases: !s and s
 Clears the board.
 
 !free
-Frees a loser's arms.
+Frees a loser's arms and hands.
 
 !leaderboard <difficulty>
 Displays today's and the all-time leaderboard for easy, medium, or hard.
@@ -130,6 +130,7 @@ ${helpText}
     private disconnectTimers: ReturnType<typeof setTimeout>[] = [];
     private victoryBalloonPositions = new Set<string>();
     private recentWinners = new Set<number>();
+    private recentLosers = new Set<number>();
     private activePlayerAfk = false;
 
     public constructor(private conn: API_Connector) {
@@ -193,6 +194,7 @@ ${helpText}
         intentional: boolean,
     ) => {
         this.recentWinners.delete(memberNumber);
+        this.recentLosers.delete(memberNumber);
         if (memberNumber !== this.activePlayerMemberNumber) {
             return;
         }
@@ -412,12 +414,18 @@ ${helpText}
         msg: BC_Server_ChatRoomMessage,
         args: string[],
     ) => {
-        if (!sender.Appearance.InventoryGet("ItemArms")) {
-            this.conn.reply(msg, "Your arms are already free.");
+        if (!this.recentLosers.has(sender.MemberNumber)) {
+            this.conn.reply(
+                msg,
+                "You haven't set off a mine recently.",
+            );
+            return;
         }
 
         sender.Appearance.RemoveItem("ItemArms");
-        this.conn.reply(msg, "Your arms have been freed.");
+        sender.Appearance.RemoveItem("ItemHands");
+        this.recentLosers.delete(sender.MemberNumber);
+        this.conn.reply(msg, "Your arms and hands have been freed.");
     };
 
     onOpen = async (
@@ -980,6 +988,7 @@ ${helpText}
             await character.Appearance.slowlyApplyBundle(
                 colourOutfit(OUTFIT_DOLL1, colour, colour),
             );
+            this.recentLosers.add(character.MemberNumber);
             await wait(300);
             character.Appearance.RemoveItem("ItemLegs");
             await wait(300);
