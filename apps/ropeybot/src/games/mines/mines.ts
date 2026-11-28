@@ -415,10 +415,7 @@ ${helpText}
         args: string[],
     ) => {
         if (!this.recentLosers.has(sender.MemberNumber)) {
-            this.conn.reply(
-                msg,
-                "You haven't set off a mine recently.",
-            );
+            this.conn.reply(msg, "You haven't set off a mine recently.");
             return;
         }
 
@@ -1138,9 +1135,7 @@ ${helpText}
     ): void {
         const lowerStatus = status === "AFK" ? "gone AFK" : "disconnected";
         const stillStatus =
-            status === "AFK"
-                ? "is still AFK"
-                : "still has not reconnected";
+            status === "AFK" ? "is still AFK" : "still has not reconnected";
         this.conn.SendMessage(
             "Emote",
             `(${character} has ${lowerStatus}. The game will reset if they do not return within 2 minutes.`,
