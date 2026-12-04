@@ -159,6 +159,10 @@ ${helpText}
         await this.setupRoom();
     }
 
+    public stop(): void {
+        this.clearDisconnectTimers();
+    }
+
     private onChatRoomCreated = async () => {
         await this.setupRoom();
         await this.setupCharacter();

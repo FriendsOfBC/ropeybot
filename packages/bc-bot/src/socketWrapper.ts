@@ -47,6 +47,14 @@ export class SocketWrapper<
         this.processQueue();
     }
 
+    public close(): void {
+        this.queue = [];
+        if (this.sendTimer) {
+            clearTimeout(this.sendTimer);
+            this.sendTimer = undefined;
+        }
+    }
+
     private processQueue = () => {
         if (this.sendTimer) return;
 

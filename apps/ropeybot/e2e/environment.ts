@@ -1,7 +1,3 @@
-import { ChildProcessWithoutNullStreams, spawn } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
 import { MongoDBContainer } from "@testcontainers/mongodb";
 import { hash } from "bcryptjs";
 import { MongoClient } from "mongodb";
@@ -12,6 +8,8 @@ import {
     type StartedTestContainer,
     Wait,
 } from "testcontainers";
+import { API_Connector } from "bc-bot";
+import { Mines } from "../src/games/mines/mines";
 
 const DATABASE_NAME = "BondageClubDatabase";
 const MONGO_PORT = 27017;
@@ -43,11 +41,12 @@ export class TestEnvironment {
     public serverUrl = "";
     public webUrl = "";
 
-    private bot?: ChildProcessWithoutNullStreams;
+    private bot?: API_Connector;
     private botOutput = "";
-    private configDirectory = "";
+    private game?: Mines;
     private mongo?: StartedTestContainer;
     private network?: StartedNetwork;
+    private restoreConsole?: () => void;
     private server?: StartedTestContainer;
     private web?: StartedTestContainer;
 
@@ -102,9 +101,6 @@ export class TestEnvironment {
         await this.server?.stop();
         await this.mongo?.stop();
         await this.network?.stop();
-        if (this.configDirectory) {
-            await rm(this.configDirectory, { force: true, recursive: true });
-        }
     }
 
     private async seedAccounts(): Promise<void> {
@@ -164,112 +160,62 @@ export class TestEnvironment {
     }
 
     private async startBot(): Promise<void> {
-        this.configDirectory = await mkdtemp(
-            join(tmpdir(), "ropeybot-playwright-"),
-        );
-        const configPath = join(this.configDirectory, "config.json");
-        await writeFile(
-            configPath,
-            JSON.stringify({
-                env: "test",
-                game: "mines",
-                password: BOT.password,
-                superusers: [],
-                url: this.serverUrl,
-                user: BOT.accountName,
-                room: {
-                    Admin: [BOT.memberNumber],
-                    Background: "KidnapLeague",
-                    Ban: [],
-                    BlockCategory: [],
-                    Description: "Test",
-                    Game: "",
-                    Language: "EN",
-                    Limit: 10,
-                    Name: ROOM_NAME,
-                    Private: false,
-                    Space: "X",
-                },
-            }),
-        );
-
-        const repositoryRoot = resolve(__dirname, "..");
-        const tsxCli = resolve(repositoryRoot, "node_modules/tsx/dist/cli.mjs");
-        const bot = spawn(
-            process.execPath,
-            [tsxCli, "src/main.ts", configPath],
-            {
-                cwd: resolve(repositoryRoot, "apps/ropeybot"),
-                env: process.env,
-            },
-        );
-        this.bot = bot;
-
-        const capture = (chunk: Buffer) => {
-            this.botOutput += chunk.toString();
+        const log = console.log;
+        const error = console.error;
+        console.log = (...args: unknown[]) => {
+            this.botOutput += `${args.map(String).join(" ")}\n`;
+            log(...args);
         };
-        bot.stdout.on("data", capture);
-        bot.stderr.on("data", capture);
+        console.error = (...args: unknown[]) => {
+            this.botOutput += `${args.map(String).join(" ")}\n`;
+            error(...args);
+        };
+        this.restoreConsole = () => {
+            console.log = log;
+            console.error = error;
+        };
 
-        await this.waitForBot(bot);
-    }
+        try {
+            const connector = new API_Connector(
+                this.serverUrl,
+                BOT.accountName,
+                BOT.password,
+                "test",
+            );
+            this.bot = connector;
+            await connector.joinOrCreateRoom({
+                Admin: [BOT.memberNumber],
+                Background: "KidnapLeague",
+                Ban: [],
+                BlockCategory: [],
+                Description: "Test",
+                Game: "",
+                Language: "EN",
+                Limit: 10,
+                Name: ROOM_NAME,
+                Private: false,
+                Space: "X",
+            });
 
-    private waitForBot(bot: ChildProcessWithoutNullStreams): Promise<void> {
-        const readyMessage = "Starting game: Mines";
-        return new Promise((resolvePromise, reject) => {
-            const timeout = setTimeout(() => {
-                cleanup();
-                reject(
-                    new Error(
-                        `The mines bot did not start in time.\n${this.botOutput}`,
-                    ),
-                );
-            }, 60_000);
-            const onData = () => {
-                if (this.botOutput.includes(readyMessage)) {
-                    cleanup();
-                    resolvePromise();
-                }
-            };
-            const onExit = (
-                code: number | null,
-                signal: NodeJS.Signals | null,
-            ) => {
-                cleanup();
-                reject(
-                    new Error(
-                        `The mines bot exited during startup (code ${code}, signal ${signal}).\n${this.botOutput}`,
-                    ),
-                );
-            };
-            const cleanup = () => {
-                clearTimeout(timeout);
-                bot.stdout.off("data", onData);
-                bot.stderr.off("data", onData);
-                bot.off("exit", onExit);
-            };
-
-            bot.stdout.on("data", onData);
-            bot.stderr.on("data", onData);
-            bot.on("exit", onExit);
-            onData();
-        });
+            console.log("Starting game: Mines");
+            connector.accountUpdate({ Nickname: "MineyBot" });
+            const mines = new Mines(connector);
+            this.game = mines;
+            await mines.init();
+            connector.setBotDescription(Mines.description);
+        } catch (cause) {
+            this.restoreConsole();
+            this.restoreConsole = undefined;
+            throw cause;
+        }
     }
 
     private async stopBot(): Promise<void> {
-        if (!this.bot || this.bot.exitCode !== null) return;
-        const bot = this.bot;
-        bot.kill("SIGTERM");
-        await Promise.race([
-            new Promise<void>((resolvePromise) =>
-                bot.once("exit", () => resolvePromise()),
-            ),
-            new Promise<void>((resolvePromise) =>
-                setTimeout(() => {
-                    if (bot.exitCode === null) bot.kill("SIGKILL");
-                    resolvePromise();
-                }, 10_000),
-            ),
-        ]);
+        this.game?.stop();
+        this.game = undefined;
+        this.bot?.disconnect();
+        this.bot = undefined;
+        this.restoreConsole?.();
+        this.restoreConsole = undefined;
     }
 }

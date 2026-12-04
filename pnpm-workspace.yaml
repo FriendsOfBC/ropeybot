@@ -10,4 +10,7 @@ catalog:
     "@typescript/native-preview": 7.0.0-dev.20260707.2
 
 allowBuilds:
+    cpu-features: true
     esbuild: true
+    protobufjs: true
+    ssh2: true

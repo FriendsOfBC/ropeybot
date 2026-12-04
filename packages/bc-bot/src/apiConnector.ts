@@ -96,6 +96,7 @@ export class API_Connector extends EventEmitter<ConnectorEvents> {
     public _chatRoom: API_Chatroom | undefined;
 
     private started = false;
+    private disconnected = false;
     private roomJoined: ServerChatRoomSettings | undefined;
 
     private loggedIn = new PromiseResolve<void>();
@@ -336,7 +337,7 @@ export class API_Connector extends EventEmitter<ConnectorEvents> {
         this.loggedIn = new PromiseResolve<void>();
         this.roomSynced = new PromiseResolve<void>();
 
-        if (!this.sock.active) {
+        if (!this.disconnected && !this.sock.active) {
             console.log(
                 `Socket inactive due to "${reason}" disconnect, manual reconnect triggered`,
             );
@@ -815,6 +816,12 @@ export class API_Connector extends EventEmitter<ConnectorEvents> {
 
     public startBot(bot: LogicBase) {
         this.bot = bot;
+    }
+
+    public disconnect(): void {
+        this.disconnected = true;
+        this.wrappedSock.close();
+        this.sock.disconnect();
     }
 
     public setBotDescription(desc: string) {
