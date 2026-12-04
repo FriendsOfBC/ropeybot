@@ -1,4 +1,4 @@
-FROM node:20
+FROM node:26
 
 COPY ./dist/bundle.js* /bot/
 
