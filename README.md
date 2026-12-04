@@ -96,6 +96,10 @@ and reacting to messages.
 A 2 player map-based game involving battles with ships that may or may not bear resemblance to
 a popular board game. Except in this version, you get tied.
 
+### Sweepymine ('mines')
+
+A 1 player game where setting off a mine has consequences!
+
 ### Kidnappers ('kidnappers')
 
 From the original bot hub. Code is mostly unmodified from its original state.
