@@ -146,12 +146,14 @@ export class TestEnvironment {
         await page.locator("#InputPassword").fill(creds.password);
         await page.locator("#login-login-button").click();
 
-        await expect.poll(() => {
-            return page.evaluate(() => {
-                // @ts-ignore
-                return Player.Name;
-            });
-        }).not.toEqual("");
+        await expect
+            .poll(() => {
+                return page.evaluate(() => {
+                    // @ts-ignore
+                    return Player.Name;
+                });
+            })
+            .not.toEqual("");
     }
 
     public async joinRoom(page: Page, roomName: string) {
