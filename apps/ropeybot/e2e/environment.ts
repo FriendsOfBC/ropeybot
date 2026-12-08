@@ -1,5 +1,4 @@
 import { MongoDBContainer } from "@testcontainers/mongodb";
-import { hash } from "bcryptjs";
 import { MongoClient } from "mongodb";
 import {
     GenericContainer,
@@ -10,32 +9,35 @@ import {
 } from "testcontainers";
 import { API_Connector } from "bc-bot";
 import { Mines } from "../src/games/mines/mines";
+import { type Page, expect } from "@playwright/test";
 
 const DATABASE_NAME = "BondageClubDatabase";
 const MONGO_PORT = 27017;
 const SERVER_PORT = 4288;
 const WEB_PORT = 80;
 
-export const ROOM_NAME = "Test Room";
-export const PLAYER = {
-    accountName: "alice",
-    name: "Alice",
-    password: "testpassword",
-    memberNumber: 2,
-};
 const BOT = {
     accountName: "e2ebot",
     name: "E2E Bot",
-    password: "testpassword",
-    memberNumber: 1,
+    memberNumber: 999999,
 };
 
-type AccountSeed = {
+const PLAYER_NAMES = ["Astriel"];
+
+const PASSWORD = "testpassword";
+const PASSWORD_HASH =
+    "$2b$10$YL94ykvcW2RAHg7rFoQ/YeE8KUbWI8q5bLccErvYoFb8hBeyvukya";
+
+interface AccountSeed {
     accountName: string;
     memberNumber: number;
     name: string;
+}
+
+interface Creds {
+    accountName: string;
     password: string;
-};
+}
 
 export class TestEnvironment {
     public serverUrl = "";
@@ -49,6 +51,8 @@ export class TestEnvironment {
     private restoreConsole?: () => void;
     private server?: StartedTestContainer;
     private web?: StartedTestContainer;
+    private nextPlayer = 0;
+    private mongoClient?: MongoClient;
 
     public async start(): Promise<void> {
         this.network = await new Network().start();
@@ -59,7 +63,17 @@ export class TestEnvironment {
             .withTmpFs({ "/data/db": "rw" })
             .start();
 
-        await this.seedAccounts();
+        this.mongoClient = new MongoClient(
+            `mongodb://${this.mongo.getHost()}:${this.mongo.getMappedPort(MONGO_PORT)}`,
+            { directConnection: true },
+        );
+        await this.mongoClient.connect();
+
+        await this.seedAccount({
+            accountName: BOT.accountName,
+            memberNumber: BOT.memberNumber,
+            name: BOT.name,
+        });
 
         this.server = await new GenericContainer(
             "ghcr.io/elliethepink/bondage-club-server:master",
@@ -87,8 +101,6 @@ export class TestEnvironment {
             .start();
 
         this.webUrl = `http://${this.web.getHost()}:${this.web.getMappedPort(WEB_PORT)}/`;
-
-        await this.startBot();
     }
 
     public botLogs(): string {
@@ -96,37 +108,104 @@ export class TestEnvironment {
     }
 
     public async stop(): Promise<void> {
-        await this.stopBot();
         await this.web?.stop();
         await this.server?.stop();
         await this.mongo?.stop();
         await this.network?.stop();
+        await this.mongoClient?.close();
     }
 
-    private async seedAccounts(): Promise<void> {
-        if (!this.mongo) {
-            throw new Error("MongoDB container did not start");
-        }
+    public async loadClub(page: Page) {
+        await page.addInitScript((serverUrl) => {
+            window.addEventListener("load", () => {
+                (
+                    globalThis as typeof globalThis & {
+                        CommonGetServer: () => string;
+                    }
+                ).CommonGetServer = () => serverUrl;
+            });
+        }, this.serverUrl);
 
-        const client = new MongoClient(
-            `mongodb://${this.mongo.getHost()}:${this.mongo.getMappedPort(MONGO_PORT)}`,
-            { directConnection: true },
+        await page.goto(this.webUrl);
+    }
+
+    public async getAccount(): Promise<Creds> {
+        const accountName = PLAYER_NAMES[this.nextPlayer % PLAYER_NAMES.length];
+        this.nextPlayer++;
+
+        await this.seedAccount({
+            accountName,
+            memberNumber: this.nextPlayer,
+            name: accountName,
+        });
+
+        return {
+            accountName,
+            password: PASSWORD,
+        };
+    }
+
+    public async login(page: Page, creds: Creds) {
+        await page.locator("#InputName").fill(creds.accountName);
+        await page.locator("#InputPassword").fill(creds.password);
+        await page.locator("#login-login-button").click();
+
+        await expect.poll(() => {
+            return page.evaluate(() => {
+                // @ts-ignore
+                return Player.Name;
+            });
+        }).not.toEqual("");
+    }
+
+    public async joinRoom(page: Page, roomName: string) {
+        await page.evaluate((rn) => {
+            // @ts-ignore
+            ServerRoomJoin(rn);
+        }, roomName);
+    }
+
+    public makeConnector(): API_Connector {
+        return new API_Connector(
+            this.serverUrl,
+            BOT.accountName,
+            PASSWORD,
+            "test",
         );
+    }
 
-        try {
-            await client.connect();
-            const now = Date.now();
-            const accounts = [
-                await this.accountDocument({ ...BOT }, now),
-                await this.accountDocument({ ...PLAYER }, now),
-            ];
-            await client
-                .db(DATABASE_NAME)
-                .collection("Accounts")
-                .insertMany(accounts);
-        } finally {
-            await client.close();
-        }
+    public async botMakeRoom(
+        connector: API_Connector,
+        roomName: string,
+    ): Promise<void> {
+        await connector.joinOrCreateRoom({
+            Admin: [BOT.memberNumber],
+            Background: "KidnapLeague",
+            Ban: [],
+            BlockCategory: [],
+            Description: "Test",
+            Game: "",
+            Language: "EN",
+            Limit: 10,
+            Name: roomName,
+            Private: false,
+            Space: "X",
+        });
+    }
+
+    private async seedAccount(accountData: AccountSeed): Promise<void> {
+        const now = Date.now();
+        const account = await this.accountDocument(
+            {
+                accountName: accountData.accountName,
+                memberNumber: accountData.memberNumber,
+                name: accountData.accountName,
+            },
+            now,
+        );
+        await this.mongoClient!.db(DATABASE_NAME)
+            .collection("Accounts")
+            .insertOne(account);
     }
 
     private async accountDocument(
@@ -154,68 +233,8 @@ export class TestEnvironment {
             OnlineSharedSettings: {
                 GameVersion: "R999",
             },
-            Password: await hash(account.password.toUpperCase(), 10),
+            Password: PASSWORD_HASH,
             WhiteList: [],
         };
-    }
-
-    private async startBot(): Promise<void> {
-        const log = console.log;
-        const error = console.error;
-        console.log = (...args: unknown[]) => {
-            this.botOutput += `${args.map(String).join(" ")}\n`;
-            log(...args);
-        };
-        console.error = (...args: unknown[]) => {
-            this.botOutput += `${args.map(String).join(" ")}\n`;
-            error(...args);
-        };
-        this.restoreConsole = () => {
-            console.log = log;
-            console.error = error;
-        };
-
-        try {
-            const connector = new API_Connector(
-                this.serverUrl,
-                BOT.accountName,
-                BOT.password,
-                "test",
-            );
-            this.bot = connector;
-            await connector.joinOrCreateRoom({
-                Admin: [BOT.memberNumber],
-                Background: "KidnapLeague",
-                Ban: [],
-                BlockCategory: [],
-                Description: "Test",
-                Game: "",
-                Language: "EN",
-                Limit: 10,
-                Name: ROOM_NAME,
-                Private: false,
-                Space: "X",
-            });
-
-            console.log("Starting game: Mines");
-            connector.accountUpdate({ Nickname: "MineyBot" });
-            const mines = new Mines(connector);
-            this.game = mines;
-            await mines.init();
-            connector.setBotDescription(Mines.description);
-        } catch (cause) {
-            this.restoreConsole();
-            this.restoreConsole = undefined;
-            throw cause;
-        }
-    }
-
-    private async stopBot(): Promise<void> {
-        this.game?.stop();
-        this.game = undefined;
-        this.bot?.disconnect();
-        this.bot = undefined;
-        this.restoreConsole?.();
-        this.restoreConsole = undefined;
     }
 }
