@@ -5,4 +5,5 @@ node_modules
 /apps/ropeybot/dist
 
 /apps/ropeybot/config*.json
+/apps/ropeybot/test-results
 !/apps/ropeybot/config.sample.json
