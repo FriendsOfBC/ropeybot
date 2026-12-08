@@ -8,7 +8,6 @@ import {
     Wait,
 } from "testcontainers";
 import { API_Connector } from "bc-bot";
-import { Mines } from "../src/games/mines/mines";
 import { type Page, expect } from "@playwright/test";
 
 const DATABASE_NAME = "BondageClubDatabase";
@@ -43,12 +42,9 @@ export class TestEnvironment {
     public serverUrl = "";
     public webUrl = "";
 
-    private bot?: API_Connector;
     private botOutput = "";
-    private game?: Mines;
     private mongo?: StartedTestContainer;
     private network?: StartedNetwork;
-    private restoreConsole?: () => void;
     private server?: StartedTestContainer;
     private web?: StartedTestContainer;
     private nextPlayer = 0;
@@ -76,7 +72,7 @@ export class TestEnvironment {
         });
 
         this.server = await new GenericContainer(
-            "ghcr.io/elliethepink/bondage-club-server:master",
+            "ghcr.io/ben987/bondage-club-server:master",
         )
             .withNetwork(this.network)
             .withNetworkAliases("bc-server")

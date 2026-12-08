@@ -360,6 +360,10 @@ export class API_Map extends EventEmitter<MapEvents> {
 
     private doUpdate = (): void => {
         this.updateTask = undefined;
-        this.conn.ChatRoomUpdate(this.roomData);
+        if (this.roomData.MapData) {
+            this.conn.ChatRoomUpdate({
+                MapData: structuredClone(this.roomData.MapData),
+            });
+        }
     };
 }

@@ -247,9 +247,10 @@ export class API_Connector extends EventEmitter<ConnectorEvents> {
     }
 
     public ChatRoomUpdate(update: Partial<ServerChatRoomSettings>): void {
-        // asign back to our copy so if any more updates come in, we won't
+        // assign back to our copy so if any more updates come in, we won't
         // overwrite the previous updates
         this.roomJoined = Object.assign(this.roomJoined ?? {}, update);
+        this._chatRoom?.update(update);
 
         // copy back to an object so we can delete the character
         const roomInfo = structuredClone(this.roomJoined);

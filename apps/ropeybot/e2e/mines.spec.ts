@@ -50,7 +50,7 @@ test.describe("Mines bot", () => {
         await environment.joinRoom(page, ROOM_NAME);
 
         await page.locator("#InputChat").fill("!start easy");
-        page.keyboard.press("Enter");
+        await page.keyboard.press("Enter");
 
         await expect
             .poll(() =>
