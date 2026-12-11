@@ -11,7 +11,7 @@ jobs:
         permissions:
             contents: read
         steps:
-            - uses: pnpm/action-setup@v2
+            - uses: pnpm/action-setup@v6
               with:
                   version: 10
 
