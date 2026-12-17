@@ -84,11 +84,11 @@ const helpText = `
 Starts a new game. Difficulty can be easy, medium, or hard.
 
 !flag
-Flags or unflags the square you are standing on.
+Flags or unflags the square you're standing on (not needed to win).
 Aliases: !f and f
 
 !sweep
-Reveals the square you are standing on when it does not contain a mine.
+Reveals the square you're standing on.
 Aliases: !s and s
 
 !reset
@@ -306,7 +306,7 @@ ${helpText}
         this.writeMineCount();
         this.conn.SendMessage(
             "Emote",
-            `(The board is set, ${sender.toString()}. Use !sweep to reveal a square and !flag to mark a mine ('s' and 'f' also work). Be careful: set off a mine and you'll be stuck.`,
+            `(The board is set, ${sender.toString()}. Use !sweep to reveal every safe square; flagging mines with !flag is optional ('s' and 'f' also work). Be careful: set off a mine and you'll be stuck.`,
         );
 
         await this.updateRoomDescription();
@@ -619,8 +619,8 @@ ${helpText}
 
     private async checkForWin(character: API_Character): Promise<void> {
         const tileCount = this.boardSize.width * this.boardSize.height;
-        const accountedFor = new Set([...this.revealed, ...this.flags]).size;
-        if (tileCount === 0 || accountedFor !== tileCount) {
+        const safeSquareCount = tileCount - this.mines.size;
+        if (tileCount === 0 || this.revealed.size !== safeSquareCount) {
             return;
         }
 
