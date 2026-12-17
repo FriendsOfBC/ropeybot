@@ -452,7 +452,7 @@ ${helpText}
     ) => {
         const heldItem = sender.Appearance.InventoryGet("ItemHandheld");
         const craft = heldItem?.getData().Craft;
-        /*if (
+        if (
             heldItem?.Name !== "GiftBox" ||
             craft?.MemberNumber !== this.conn.Player.MemberNumber
         ) {
@@ -461,7 +461,7 @@ ${helpText}
                 "You must be holding a Sweepymine prize to open it.",
             );
             return;
-        }*/
+        }
 
         const description = craft?.Description ?? "";
         const craftName = craft?.Name ?? "";

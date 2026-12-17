@@ -58,7 +58,7 @@ test.describe("Mines bot", () => {
         connector.disconnect();
     });
 
-    test("wins a game from a browser room without flagging mines", async ({
+    test("plays and wins a game", async ({
         page,
     }) => {
         await environment.loadClub(page);
