@@ -129,7 +129,6 @@ ${helpText}
     private gameEnded = false;
     private disconnectTimers: ReturnType<typeof setTimeout>[] = [];
     private victoryBalloonPositions = new Set<string>();
-    private recentWinners = new Set<number>();
     private recentLosers = new Set<number>();
     private activePlayerAfk = false;
 
@@ -215,7 +214,6 @@ ${helpText}
         leaveMessage: string | null,
         intentional: boolean,
     ) => {
-        this.recentWinners.delete(memberNumber);
         this.recentLosers.delete(memberNumber);
         if (memberNumber !== this.activePlayerMemberNumber) {
             return;
@@ -468,7 +466,6 @@ ${helpText}
         const description = craft?.Description ?? "";
         const craftName = craft?.Name ?? "";
         sender.Appearance.RemoveItem("ItemHandheld");
-        this.recentWinners.delete(sender.MemberNumber);
 
         const prizeIndex = Math.floor(Math.random() * (PRIZE_ITEMS.length + 1));
         if (prizeIndex < PRIZE_ITEMS.length) {
@@ -650,7 +647,6 @@ ${helpText}
 
         this.gameEnded = true;
         this.clearDisconnectTimers();
-        this.recentWinners.add(character.MemberNumber);
         const gameTime = Date.now() - gameStartedAt;
         const startedAt = new Date(gameStartedAt).toISOString();
         this.drawVictoryBalloons();
