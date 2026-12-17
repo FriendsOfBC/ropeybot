@@ -272,12 +272,13 @@ export class AppearanceType {
             this.character.sendAppearanceUpdate();
         }
 
-        // items we need to do one to avoid tripping WCE's anti-cheat
+        // items we need to do one at a time to avoid tripping WCE's anti-cheat
         for (const item of filteredItems.filter((i) => isBind(i))) {
             if (haveAdded) {
                 await wait(300);
             }
-            this.AddItem(item).SetDifficulty(20);
+            // Server updates can replace the character's appearance during the wait.
+            this.character.Appearance.AddItem(item).SetDifficulty(20);
             haveAdded = true;
         }
     }

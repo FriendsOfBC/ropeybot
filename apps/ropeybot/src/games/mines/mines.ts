@@ -163,6 +163,24 @@ ${helpText}
         this.clearDisconnectTimers();
     }
 
+    public get board(): {
+        origin: ChatRoomMapPos;
+        size: { width: number; height: number };
+        minePositions: ChatRoomMapPos[];
+        revealedPositions: ChatRoomMapPos[];
+    } {
+        const toPosition = (index: number): ChatRoomMapPos => ({
+            X: this.boardOrigin.X + (index % this.boardSize.width),
+            Y: this.boardOrigin.Y + Math.floor(index / this.boardSize.width),
+        });
+        return {
+            origin: { ...this.boardOrigin },
+            size: { ...this.boardSize },
+            minePositions: [...this.mines].map(toPosition),
+            revealedPositions: [...this.revealed].map(toPosition),
+        };
+    }
+
     private onChatRoomCreated = async () => {
         await this.setupRoom();
         await this.setupCharacter();
