@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { TestEnvironment } from "./environment";
 import { Mines } from "../src/games/mines/mines";
 import { API_Connector } from "bc-bot/dist/apiConnector";
@@ -9,6 +9,31 @@ import { join } from "node:path";
 const environment = new TestEnvironment();
 
 const ROOM_NAME = "Mines";
+
+async function movePlayer(
+    page: Page,
+    connector: API_Connector,
+    playerName: string,
+    position: { X: number; Y: number },
+): Promise<void> {
+    // Send the client's map update directly to avoid waiting for walking animations.
+    await page.evaluate(({ X, Y }) => {
+        const game = globalThis as typeof globalThis & {
+            Player: { MapData: { Pos: { X: number; Y: number } } };
+            ServerSend: (type: string, data: unknown) => void;
+        };
+        game.Player.MapData.Pos = { X, Y };
+        game.ServerSend("ChatRoomCharacterMapDataUpdate", game.Player.MapData);
+    }, position);
+    await expect
+        .poll(
+            () =>
+                connector.chatRoom!.characters.find(
+                    (character) => character.Name === playerName,
+                )?.MapPos,
+        )
+        .toEqual(position);
+}
 
 test.describe("Mines bot", () => {
     let connector: API_Connector;
@@ -58,9 +83,7 @@ test.describe("Mines bot", () => {
         connector.disconnect();
     });
 
-    test("plays and wins a game", async ({
-        page,
-    }) => {
+    test("plays and wins a game", async ({ page }) => {
         await environment.loadClub(page);
         const player = await environment.getAccount();
         await environment.login(page, player);
@@ -103,32 +126,10 @@ test.describe("Mines bot", () => {
                 )
                     continue;
 
-                // Send the client's map update directly to avoid waiting for walking animations.
-                await page.evaluate(
-                    ({ X, Y }) => {
-                        const game = globalThis as typeof globalThis & {
-                            Player: {
-                                MapData: { Pos: { X: number; Y: number } };
-                            };
-                            ServerSend: (type: string, data: unknown) => void;
-                        };
-                        game.Player.MapData.Pos = { X, Y };
-                        game.ServerSend(
-                            "ChatRoomCharacterMapDataUpdate",
-                            game.Player.MapData,
-                        );
-                    },
-                    { X: x, Y: y },
-                );
-                await expect
-                    .poll(
-                        () =>
-                            connector.chatRoom!.characters.find(
-                                (character) =>
-                                    character.Name === player.accountName,
-                            )?.MapPos,
-                    )
-                    .toEqual({ X: x, Y: y });
+                await movePlayer(page, connector, player.accountName, {
+                    X: x,
+                    Y: y,
+                });
 
                 await page.locator("#InputChat").fill("!sweep");
                 await page.keyboard.press("Enter");
@@ -203,5 +204,107 @@ test.describe("Mines bot", () => {
             ),
             craftName: "Sweepymine Winner's Prize",
         });
+    });
+
+    test("applies the slime and latex outfit after sweeping a mine", async ({
+        page,
+    }) => {
+        await environment.loadClub(page);
+        const player = await environment.getAccount();
+        await environment.login(page, player);
+        await environment.joinRoom(page, ROOM_NAME);
+
+        await page.locator("#InputChat").fill("!start easy");
+        await page.keyboard.press("Enter");
+        await expect.poll(() => mines.board.minePositions.length).toBe(10);
+        await movePlayer(
+            page,
+            connector,
+            player.accountName,
+            mines.board.minePositions[0],
+        );
+
+        const items = (groups: string[]) =>
+            page.evaluate((groups) => {
+                const game = globalThis as typeof globalThis & {
+                    Player: unknown;
+                    InventoryGet: (
+                        player: unknown,
+                        group: string,
+                    ) => {
+                        Asset: { Name: string };
+                        Craft?: { Name?: string };
+                    } | null;
+                };
+                return Object.fromEntries(
+                    groups.map((group) => {
+                        const item = game.InventoryGet(game.Player, group);
+                        return [
+                            group,
+                            item
+                                ? {
+                                      name: item.Asset.Name,
+                                      craftName: item.Craft?.Name,
+                                  }
+                                : null,
+                        ];
+                    }),
+                );
+            }, groups);
+        const slimeGroups = [
+            "ItemBoots",
+            "ItemFeet",
+            "ItemLegs",
+            "ItemArms",
+            "ItemHood",
+        ];
+
+        await page.locator("#InputChat").fill("!sweep");
+        await page.keyboard.press("Enter");
+        await expect(page.getByRole("log")).toContainText("Boom!");
+        await expect
+            .poll(() => items(slimeGroups))
+            .toEqual(
+                Object.fromEntries(
+                    slimeGroups.map((group) => [
+                        group,
+                        { name: "Slime", craftName: undefined },
+                    ]),
+                ),
+            );
+
+        await expect(page.getByRole("log")).toContainText(
+            "Next player: Use !start",
+        );
+        const craftName = "Sweepymine Patented InstaDry Latex";
+        await expect
+            .poll(() =>
+                items([
+                    "Suit",
+                    "SuitLower",
+                    "ItemHands",
+                    "ItemBoots",
+                    "ItemHood",
+                    "ItemArms",
+                    "ItemLegs",
+                    "ItemFeet",
+                    "ItemMouth",
+                    "ItemMouth2",
+                    "ItemTorso2",
+                ]),
+            )
+            .toEqual({
+                Suit: { name: "LatexCatsuit", craftName: undefined },
+                SuitLower: { name: "LatexCatsuit", craftName: undefined },
+                ItemHands: { name: "LatexBondageMitts", craftName },
+                ItemBoots: { name: "BalletHeels", craftName },
+                ItemHood: { name: "DroneMask", craftName },
+                ItemArms: { name: "ShinyStraitjacket", craftName },
+                ItemLegs: null,
+                ItemFeet: null,
+                ItemMouth: { name: "LatexSheathGag", craftName },
+                ItemMouth2: { name: "AOMGag", craftName },
+                ItemTorso2: { name: "ClassicLatexCorset", craftName },
+            });
     });
 });

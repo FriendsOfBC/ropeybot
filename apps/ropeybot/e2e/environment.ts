@@ -21,8 +21,6 @@ const BOT = {
     memberNumber: 999999,
 };
 
-const PLAYER_NAMES = ["Astriel"];
-
 const PASSWORD = "testpassword";
 const PASSWORD_HASH =
     "$2b$10$YL94ykvcW2RAHg7rFoQ/YeE8KUbWI8q5bLccErvYoFb8hBeyvukya";
@@ -47,7 +45,7 @@ export class TestEnvironment {
     private network?: StartedNetwork;
     private server?: StartedTestContainer;
     private web?: StartedTestContainer;
-    private nextPlayer = 0;
+    private nextPlayer = 1;
     private mongoClient?: MongoClient;
 
     public async start(): Promise<void> {
@@ -126,7 +124,7 @@ export class TestEnvironment {
     }
 
     public async getAccount(): Promise<Creds> {
-        const accountName = PLAYER_NAMES[this.nextPlayer % PLAYER_NAMES.length];
+        const accountName = `TestCharacter${this.nextPlayer}`;
         this.nextPlayer++;
 
         await this.seedAccount({
