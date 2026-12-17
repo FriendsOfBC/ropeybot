@@ -23,7 +23,6 @@
         "@types/node": "^20.19.27",
         "@typescript/native-preview": "catalog:",
         "esbuild": "^0.28.0",
-        "tsx": "^4.21.0",
         "@playwright/test": "^1.65.2",
         "@testcontainers/mongodb": "^12.2.2",
         "bcryptjs": "^3.0.3",
