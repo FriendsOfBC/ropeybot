@@ -10,8 +10,8 @@ catalogs:
       specifier: 7.0.0-dev.20260707.2
       version: 7.0.0-dev.20260707.2
     bc-stubs:
-      specifier: 134.0.0
-      version: 134.0.0
+      specifier: 135.0.0
+      version: 135.0.0
     lz-string:
       specifier: 1.5.0
       version: 1.5.0
@@ -31,7 +31,7 @@ importers:
         version: link:../../packages/bc-bot
       bc-stubs:
         specifier: 'catalog:'
-        version: 134.0.0
+        version: 135.0.0
       lodash:
         specifier: ^4.17.21
         version: 4.18.1
@@ -86,7 +86,7 @@ importers:
         version: 3.1.2
       bc-stubs:
         specifier: 'catalog:'
-        version: 134.0.0
+        version: 135.0.0
       lz-string:
         specifier: 'catalog:'
         version: 1.5.0
@@ -103,9 +103,6 @@ importers:
       '@typescript/native-preview':
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.16
 
 packages:
 
@@ -472,8 +469,8 @@ packages:
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
 
-  bc-stubs@134.0.0:
-    resolution: {integrity: sha512-v9xLj3ZvNff1F2MujK5x28XMJtkLK9sB2tDicNz+dFK0Gt13a0TDGYWw6r6l+bY7NYcqDv9rCabu3kd/EIKmcA==}
+  bc-stubs@135.0.0:
+    resolution: {integrity: sha512-FGD1mdWecas+xxB1DUhVL9OI8eZbN2EqabisVdv/7pk3pmhkg+LgH3EQoI3NllsgF0hr+rR8j+MuzERp75xgBw==}
 
   bcrypt-pbkdf@1.0.2:
     resolution: {integrity: sha512-qeFIXtP4MSoi6NLqO12WfqARWWuCKi2Rn/9hJLEmtB5yTNr9DqFWkJRCf2qShWzPeAMRnOgCrq0sg/KLv5ES9w==}
@@ -1160,7 +1157,7 @@ snapshots:
 
   base64-js@1.5.1: {}
 
-  bc-stubs@134.0.0:
+  bc-stubs@135.0.0:
     dependencies:
       '@total-typescript/ts-reset': 0.6.1
       socket.io-client: 4.6.1
