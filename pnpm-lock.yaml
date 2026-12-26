@@ -50,7 +50,7 @@ importers:
         version: 1.66.0
       '@testcontainers/mongodb':
         specifier: ^12.2.2
-        version: 12.2.3(bare-buffer@3.7.4)
+        version: 12.2.4(bare-buffer@3.7.4)
       '@tsconfig/node24':
         specifier: ^24.0.0
         version: 24.0.6
@@ -74,7 +74,7 @@ importers:
         version: 3.10.3
       testcontainers:
         specifier: ^12.2.2
-        version: 12.2.3(bare-buffer@3.7.4)
+        version: 12.2.4(bare-buffer@3.7.4)
       tsx:
         specifier: ^4.23.15
         version: 4.23.16
@@ -103,9 +103,6 @@ importers:
       '@typescript/native-preview':
         specifier: 7.0.0-dev.20260707.2
         version: 7.0.0-dev.20260707.2
-      tsx:
-        specifier: ^4.21.0
-        version: 4.23.16
 
 packages:
 
@@ -326,8 +323,8 @@ packages:
   '@socket.io/component-emitter@3.1.2':
     resolution: {integrity: sha512-9BCxFwvbGg/RsZK9tjXd8s4UcwR0MWeFQ1XEKIQVVvAGJyINdrqKMcTRyLoK8Rse1GjzLV9cwjWV1olXRWEXVA==}
 
-  '@testcontainers/mongodb@12.2.3':
-    resolution: {integrity: sha512-lJP5+K8VGw0nhBBZPPz2K9qhzVBmZYWzKcA0ffysJH/yrwYwbi5uaEtgYFWLX30LhfRf8al1M9SqRUhBinosgQ==}
+  '@testcontainers/mongodb@12.2.4':
+    resolution: {integrity: sha512-KmvJfVKexVHHpJ9d3lgTTyfIQF0Gyn/L58BC0sUYcpglFmDyNKRe+LkT9jWXkiv4tUJV92w8xdL3M/V3WHm+LA==}
 
   '@total-typescript/ts-reset@0.6.1':
     resolution: {integrity: sha512-cka47fVSo6lfQDIATYqb/vO1nvFfbPw7uWLayIXIhGETj0wcOOlrlkobOMDNQOFr9QOafegUPq13V2+6vtD7yg==}
@@ -795,8 +792,8 @@ packages:
   teex@1.0.1:
     resolution: {integrity: sha512-eYE6iEI62Ni1H8oIa7KlDU6uQBtqr4Eajni3wX7rpfXD8ysFx8z0+dri+KWEPWpBsxXfxu58x/0jvTVT1ekOSg==}
 
-  testcontainers@12.2.3:
-    resolution: {integrity: sha512-Ajh9tYyO7NAV8b56YawJp5O8xW9YQ34oPyhe1z5IkR4XbWalwDB6MzjGyDNsGnk2cywDOp4VTES0WLjCZ1RA9w==}
+  testcontainers@12.2.4:
+    resolution: {integrity: sha512-rBurXxYGoE/WGaUKy1oPG3g2pmbQ2ompWxmJN/gOJV1enXi8m24mFoI1N+1PEqqYPx2vZgiCcteaiM7oxTvvKQ==}
     engines: {node: '>= 22.22'}
 
   text-decoder@1.2.7:
@@ -1034,10 +1031,10 @@ snapshots:
 
   '@socket.io/component-emitter@3.1.2': {}
 
-  '@testcontainers/mongodb@12.2.3(bare-buffer@3.7.4)':
+  '@testcontainers/mongodb@12.2.4(bare-buffer@3.7.4)':
     dependencies:
       compare-versions: 6.1.1
-      testcontainers: 12.2.3(bare-buffer@3.7.4)
+      testcontainers: 12.2.4(bare-buffer@3.7.4)
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
@@ -1550,7 +1547,7 @@ snapshots:
       - bare-abort-controller
       - react-native-b4a
 
-  testcontainers@12.2.3(bare-buffer@3.7.4):
+  testcontainers@12.2.4(bare-buffer@3.7.4):
     dependencies:
       '@balena/dockerignore': 1.0.2
       '@types/dockerode': 4.0.2
